@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>梨梨一十六｜日系貓咪咖啡館</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=7">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand-wrap">
+        <span class="brand-icon">☕</span>
+        <h1 id="header-shop-name">梨梨一十六</h1>
+        <button id="btn-rename" class="icon-btn" title="修改店名" aria-label="修改店名">✏️</button>
+      </div>
+
+      <div class="stats-bar">
+        <div class="stat-pill coin-pill" title="目前金幣">
+          <span>💰</span>
+          <strong id="stat-coins">120</strong>
+        </div>
+        <div class="stat-pill rep-pill" title="咖啡館口碑人氣">
+          <span>⭐</span>
+          <strong id="stat-rep">0</strong>
+        </div>
+        <div class="stat-pill comfort-pill" title="店內裝潢舒適度">
+          <span>🛋️</span>
+          <strong id="stat-comfort">0</strong>
+        </div>
+        <div class="stat-pill day-pill" title="營業天數">
+          <span>📅</span>
+          <strong id="stat-day">第 1 天</strong>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-sound" class="icon-btn" title="開關音效" aria-label="開關音效">🔊</button>
+        <button id="btn-reset" class="icon-btn" title="重設存檔" aria-label="重設存檔">↺</button>
+      </div>
+    </header>
+
+    <!-- Main 2-Column Workspace -->
+    <main class="main-layout">
+      <!-- Left: Cozy Japanese Café Visual Stage -->
+      <section class="stage-column">
+        <div class="cafe-card">
+          <!-- 60fps Pure 16-bit Pixel Art Café Canvas -->
+          <div class="pixel-stage-wrap">
+            <canvas id="cafe-canvas" class="pixel-canvas" width="320" height="180" aria-label="梨梨一十六 像素貓咪咖啡館"></canvas>
+          </div>
+
+          <!-- Scene Action Toolbar -->
+          <div class="scene-toolbar">
+            <button id="btn-manual-brew" class="btn btn-primary">
+              ☕ 手沖加速
+            </button>
+            <button id="btn-toggle-decor" class="btn btn-soft">
+              🛋️ 網格佈置
+            </button>
+            <button id="btn-auto-arrange" class="btn btn-gold">
+              ✨ 一鍵擺放
+            </button>
+          </div>
+
+          <!-- Decorate Mode Drawer (Hidden unless in Decorate Mode) -->
+          <div id="decor-bar" class="decor-bar hidden"></div>
+        </div>
+
+        <!-- Cozy Café Diary / Event Log -->
+        <div class="diary-card">
+          <div class="diary-header">
+            <span>📔 店內日常小記</span>
+            <span id="diary-summary" class="diary-summary">已招待 0 位客人</span>
+          </div>
+          <ul id="diary-list" class="diary-list"></ul>
+        </div>
+      </section>
+
+      <!-- Right: Management Tabs Panel -->
+      <aside class="panel-column">
+        <nav class="tab-nav" role="tablist">
+          <button class="tab-btn active" data-tab="cats" role="tab">🐱 貓咪</button>
+          <button class="tab-btn" data-tab="explore" role="tab">
+            🗺️ 探索 <span id="badge-explore" class="tab-badge hidden">0</span>
+          </button>
+          <button class="tab-btn" data-tab="recipes" role="tab">📖 食譜</button>
+          <button class="tab-btn" data-tab="decor" role="tab">🛋️ 佈置</button>
+          <button class="tab-btn" data-tab="equip" role="tab">⚙️ 設備</button>
+          <button class="tab-btn" data-tab="ledger" role="tab">📊 帳本</button>
+        </nav>
+
+        <div id="tab-content" class="tab-content"></div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <!-- Daily P&L Settlement Banner (Non-intrusive corner popup) -->
+  <div id="daily-report-card" class="daily-report-card hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js?v=7"></script>
+  <script src="js/state.js?v=7"></script>
+  <script src="js/sound.js?v=7"></script>
+  <script src="js/engine.js?v=7"></script>
+  <script src="js/scene.js?v=7"></script>
+  <script src="js/ui.js?v=7"></script>
+</body>
+</html>
