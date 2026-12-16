@@ -7,6 +7,7 @@ window.GameUI = (function () {
   let selectedExploreCatId = null;
   let toastTimer = null;
   let dailyReportTimer = null;
+  let saveCodeDraft = '';
 
   function showToast(msg) {
     const el = document.getElementById('toast');
@@ -77,7 +78,11 @@ window.GameUI = (function () {
     document.getElementById('header-shop-name').textContent = state.shopName;
     document.title = `${state.shopName}｜日系貓咪咖啡館`;
     document.getElementById('stat-coins').textContent = Math.floor(state.coins).toLocaleString();
+    document.getElementById('stat-rank').textContent = `${state.rank} 級`;
     document.getElementById('stat-rep').textContent = Math.floor(state.reputation).toLocaleString();
+    document.getElementById('stat-points').textContent = state.reputationPoints.toLocaleString();
+    const verEl = document.getElementById('game-version');
+    if (verEl) verEl.textContent = `v${window.GAME_DATA.VERSION}`;
     document.getElementById('stat-comfort').textContent = bonuses.comfort;
     document.getElementById('stat-day').textContent = `第 ${state.day} 天`;
     document.getElementById('btn-sound').textContent = state.soundEnabled ? '🔊' : '🔇';
@@ -92,10 +97,96 @@ window.GameUI = (function () {
     }
   }
 
+  function suggestedGoal(state) {
+    const D = window.GAME_DATA;
+    const info = window.GameState.getRankInfo(state);
+    const nextCat = D.CAT_TEMPLATES.find((t) => !state.cats.some((c) => c.id === t.id));
+    if (nextCat && state.reputation >= nextCat.minRep && state.coins < nextCat.hireCost) {
+      return `存 $${(nextCat.hireCost - state.coins).toLocaleString()} 招募「${nextCat.name}」`;
+    }
+    const nextRecipe = D.RECIPES.find((r) => !state.unlockedRecipes.includes(r.id));
+    if (nextRecipe && state.reputation < nextRecipe.minRep) {
+      return `累積人氣達 ${nextRecipe.minRep.toLocaleString()} 研發「${nextRecipe.name}」`;
+    }
+    if (info.next) {
+      const parts = [];
+      if (info.repMissing > 0) parts.push(`累積人氣還差 ${info.repMissing.toLocaleString()}`);
+      if (info.servedMissing > 0) parts.push(`招待客人還差 ${info.servedMissing} 位`);
+      return `升 ${info.next.id} 級：${parts.join('、') || '即將升級'}`;
+    }
+    return '已是 S 級，朝第 100 天祭典邁進！';
+  }
+
+  function renderGoalPanel() {
+    const el = document.getElementById('goal-panel');
+    if (!el) return;
+    const state = window.GameState.get();
+    const D = window.GAME_DATA;
+    const info = window.GameState.getRankInfo(state);
+    const chapter = window.GameState.getChapter(state.day);
+    const dayInMain = Math.min(state.day, D.MAIN_DAYS);
+    const promoHtml = D.PROMOTIONS.map((promo) => {
+      const st = window.GameEngine.promotionStatus(promo);
+      let reason = '';
+      if (!st.rankOk) reason = `需 ${promo.minRank} 級`;
+      else if (st.cooldownLeft > 0) reason = `冷卻 ${st.cooldownLeft} 天`;
+      else if (!st.coinOk) reason = `還差 $${st.missingCoins.toLocaleString()}`;
+      const disabled = reason !== '';
+      return `<button type="button" class="btn btn-sm ${disabled ? 'btn-soft' : 'btn-gold'}" data-promotion="${promo.id}" ${disabled ? 'disabled' : ''}
+        title="${promo.desc} 每種每 7 天一次，一週內連續宣傳效果遞減。">
+        ${promo.emoji} ${promo.name} $${promo.cost.toLocaleString()} → 人氣 +${st.effectiveGain}${st.factor < 1 ? `（${Math.round(st.factor * 100)}%）` : ''}${reason ? `（${reason}）` : ''}
+      </button>`;
+    }).join('');
+    const spendHtml = D.REPUTATION_SPEND.map((item) => {
+      const st = window.GameEngine.reputationSpendStatus(item);
+      let reason = '';
+      if (!st.rankOk) reason = `需 ${item.minRank} 級`;
+      else if (st.cooldownLeft > 0) reason = `冷卻 ${st.cooldownLeft} 天`;
+      else if (!st.pointsOk) reason = `還差 ${st.missingPoints} 點`;
+      const disabled = reason !== '';
+      return `<button type="button" class="btn btn-sm ${disabled ? 'btn-soft' : 'btn-primary'}" data-rep-spend="${item.id}" ${disabled ? 'disabled' : ''} title="${item.desc}">
+        ${item.emoji} ${item.name} 🎟️${item.cost}${reason ? `（${reason}）` : ''}
+      </button>`;
+    }).join('');
+    el.innerHTML = `
+      <div class="goal-head">
+        <span>🏆 ${info.current.name}</span>
+        <span class="pill-tag amber">第 ${chapter.id} 章「${chapter.name}」· 第 ${state.day} 天</span>
+      </div>
+      <div class="meter-label"><span>100 天主線進度</span><span>${dayInMain}/${D.MAIN_DAYS} 天</span></div>
+      <div class="meter-track"><div class="meter-fill exp" style="width:${Math.round(dayInMain / D.MAIN_DAYS * 100)}%"></div></div>
+      ${info.next ? `
+        <div class="meter-label"><span>升 ${info.next.id} 級（人氣 ${info.next.minRep.toLocaleString()} · 招待 ${info.next.minServed} 位）</span>
+        <span>${Math.round(info.repProgress * 100)}%</span></div>
+        <div class="meter-track"><div class="meter-fill mood" style="width:${Math.round(info.repProgress * 100)}%"></div></div>
+        <div class="goal-next">🎯 ${suggestedGoal(state)}<br><span class="ledger-muted">${info.next.id} 級解鎖：${info.next.unlocks.join('、')}</span></div>
+      ` : `<div class="goal-next">🎯 ${suggestedGoal(state)}</div>`}
+      <div class="goal-actions"><span class="goal-actions-label">📣 宣傳（金幣換人氣）</span><div class="action-row">${promoHtml}</div></div>
+      <div class="goal-actions"><span class="goal-actions-label">🎟️ 口碑點 ${state.reputationPoints}（人氣每 +100 得 10 點）</span><div class="action-row">${spendHtml}</div></div>
+    `;
+    el.querySelectorAll('[data-promotion]').forEach((btn) => {
+      btn.addEventListener('click', () => showToast(window.GameEngine.runPromotion(btn.dataset.promotion).msg));
+    });
+    el.querySelectorAll('[data-rep-spend]').forEach((btn) => {
+      btn.addEventListener('click', () => showToast(window.GameEngine.runReputationSpend(btn.dataset.repSpend).msg));
+    });
+  }
+
   function renderDiary() {
     const state = window.GameState.get();
     document.getElementById('diary-summary').textContent =
       `已招待 ${state.totalServed} 位客人 · 累計營收 $${Math.floor(state.totalEarned).toLocaleString()}`;
+    const ledger = state.todayLedger;
+    const fixed = window.GameState.getEstimatedDailyFixedCosts();
+    const estNet = ledger.revenue - ledger.ingredientCost - fixed.wages - fixed.utility - (ledger.promotionCost || 0);
+    const summaryEl = document.getElementById('today-summary');
+    if (summaryEl) {
+      summaryEl.innerHTML = `今日：營收 <strong class="ledger-pos">+$${ledger.revenue.toLocaleString()}</strong>
+        · 食材 <strong class="ledger-neg">-$${ledger.ingredientCost.toLocaleString()}</strong>
+        · 預估薪資水電 <strong class="ledger-neg">-$${(fixed.wages + fixed.utility).toLocaleString()}</strong>
+        · 預估淨利 <strong class="${estNet >= 0 ? 'ledger-pos' : 'ledger-neg'}">${estNet >= 0 ? '+' : '-'}$${Math.abs(estNet).toLocaleString()}</strong>
+        · 人氣 +${Math.round(ledger.repGained || 0)}`;
+    }
     const list = document.getElementById('diary-list');
     list.innerHTML = state.logs
       .slice(0, 4)
@@ -187,8 +278,13 @@ window.GameUI = (function () {
       const tpl = window.GameState.getCatTemplate(cat.id);
       const nextExp = window.GameState.getExpForNextLevel(cat.level);
       const expPct = Math.min(100, Math.round((cat.exp / nextExp) * 100));
-      const roleLabel = cat.role === 'cafe' ? '☕ 顧店中' : cat.role === 'explore' ? '🗺️ 探險中' : '💤 休息中';
-      const roleClass = cat.role === 'cafe' ? 'green' : cat.role === 'explore' ? 'amber' : '';
+      const jobMeta = D.JOBS.find((j) => j.id === cat.job) || D.JOBS[0];
+      const jobLv = window.GameState.getJobLevel(cat, cat.job);
+      const roleLabel = cat.explore ? '🗺️ 探索中' : `${jobMeta.emoji} ${jobMeta.name} Lv.${jobLv}`;
+      const roleClass = cat.explore ? 'amber' : cat.job === 'rest' ? '' : 'green';
+      const skillActive = !cat.explore && cat.job === tpl.skillJob;
+      const buffLabel = cat.buff && state.day <= cat.buff.untilDay
+        ? `<span class="pill-tag amber">🍰 技能 +${Math.round((cat.buff.mult - 1) * 100)}%（至第 ${cat.buff.untilDay} 天）</span>` : '';
       const wageInfo = window.GameState.getCatDailyWage(cat);
 
       const hatChipsHtml = D.CAT_HATS.map((h) => {
@@ -196,8 +292,9 @@ window.GameUI = (function () {
         const equipped = (cat.hat || 'none') === h.id;
         const canAfford = owned || state.coins >= h.cost;
         return `
-          <button type="button" class="hat-chip ${equipped ? 'active' : ''}" data-set-hat="${cat.id}" data-hat="${h.id}" ${canAfford ? '' : 'disabled'}>
-            ${h.emoji} ${h.name}${owned ? '' : ` $${h.cost}`}
+          <button type="button" class="hat-chip ${equipped ? 'active' : ''}" data-set-hat="${cat.id}" data-hat="${h.id}" ${canAfford ? '' : 'disabled'}
+            title="${h.effectLabel}${h.tags.length ? ` · 標籤：${h.tags.join('、')}` : ''}${canAfford ? '' : ` · 還差 $${h.cost - state.coins}`}">
+            ${h.emoji} ${h.name}${owned ? '' : ` $${h.cost}`}${canAfford ? '' : `（還差$${h.cost - state.coins}）`}
           </button>
         `;
       }).join('');
@@ -211,9 +308,12 @@ window.GameUI = (function () {
                 ${tpl.name}
                 <span class="pill-tag">Lv.${cat.level}</span>
                 <span class="pill-tag ${roleClass}">${roleLabel}</span>
-                <span class="pill-tag" title="休息中僅領 30% 底薪">日薪 $${wageInfo.actualWage}${wageInfo.isResting ? '（休）' : ''}</span>
+                <span class="pill-tag" title="休息中領全薪 85%；薪資隨店鋪等級調整">日薪 $${wageInfo.actualWage}${wageInfo.isResting ? '（休）' : ''}</span>
+                ${buffLabel}
               </div>
-              <div class="item-sub">${tpl.breed} · 技能【${tpl.skillName}】${tpl.skillDesc}</div>
+              <div class="item-sub">${tpl.breed} · 技能【${tpl.skillName}】${tpl.skillDesc}
+                <span class="pill-tag ${skillActive ? 'green' : ''}">${skillActive ? '技能生效中' : `需擔任${(D.JOBS.find((j) => j.id === tpl.skillJob) || {}).name || ''}`}</span>
+              </div>
             </div>
           </div>
 
@@ -233,23 +333,28 @@ window.GameUI = (function () {
           </div>
 
           <div class="action-row">
-            <button type="button" class="btn btn-soft btn-sm" data-pet-cat="${cat.id}">✋ 摸摸頭</button>
+            <button type="button" class="btn btn-soft btn-sm" data-pet-cat="${cat.id}" title="心情 +${D.ECONOMY.PET_MOOD_GAIN}，冷卻 ${D.ECONOMY.PET_COOLDOWN_MS / 1000} 秒；不回復體力">✋ 摸摸頭（心情+${D.ECONOMY.PET_MOOD_GAIN}）</button>
             ${D.SNACKS.map((sn) => `
-              <button type="button" class="btn btn-soft btn-sm" data-feed-cat="${cat.id}" data-snack="${sn.id}" ${state.coins < sn.cost ? 'disabled' : ''}>
-                ${sn.emoji} ${sn.name} $${sn.cost}
+              <button type="button" class="btn btn-soft btn-sm" data-feed-cat="${cat.id}" data-snack="${sn.id}" ${state.coins < sn.cost ? 'disabled' : ''} title="${sn.desc}">
+                ${sn.emoji} ${sn.name} $${sn.cost}${state.coins < sn.cost ? `（還差$${sn.cost - state.coins}）` : ''}
               </button>
             `).join('')}
-            ${cat.role !== 'explore' ? `
-              <button type="button" class="btn btn-primary btn-sm" data-toggle-role="${cat.id}">
-                ${cat.role === 'cafe' ? '💤 改去休息' : '☕ 上班顧店'}
+          </div>
+          <div class="job-row">
+            <span class="job-row-label">職務：</span>
+            ${D.JOBS.map((j) => `
+              <button type="button" class="btn btn-sm ${cat.job === j.id && !cat.explore ? 'btn-primary' : 'btn-soft'}"
+                data-set-job="${cat.id}" data-job="${j.id}" ${cat.explore ? 'disabled' : ''} title="${j.desc}（目前職務經驗 ${Math.round((cat.jobExp && cat.jobExp[j.id]) || 0)}）">
+                ${j.emoji} ${j.name}
               </button>
-            ` : ''}
+            `).join('')}
+            ${cat.explore ? '<span class="item-sub">探索中，回來才能換職務</span>' : ''}
           </div>
 
-          <div class="hat-row">
-            <span style="font-size:0.74rem;color:#8a7262;font-weight:700;">👒 造型：</span>
-            ${hatChipsHtml}
-          </div>
+          <details class="hat-details">
+            <summary>👒 造型與配件效果（點開）</summary>
+            <div class="hat-row">${hatChipsHtml}</div>
+          </details>
         </div>
       `;
     }).join('');
@@ -266,10 +371,11 @@ window.GameUI = (function () {
                 <div class="item-main">
                   <div class="item-title">${tpl.name} <span class="pill-tag">${tpl.breed}</span></div>
                   <div class="item-sub">${tpl.personality} · 【${tpl.skillName}】${tpl.skillDesc}</div>
-                  <div class="item-sub">條件：口碑 ⭐${tpl.minRep} ${repOk ? '✅' : '（尚缺）'}</div>
+                  <div class="item-sub">條件：累積人氣 ⭐${tpl.minRep.toLocaleString()} ${repOk ? '✅' : `（還差 ${Math.ceil(tpl.minRep - state.reputation).toLocaleString()}）`}
+                    · 適合職務：${(D.JOBS.find((j) => j.id === tpl.skillJob) || {}).name || ''}</div>
                 </div>
                 <button type="button" class="btn btn-gold btn-sm" data-recruit="${tpl.id}" ${(!repOk || !coinOk) ? 'disabled' : ''}>
-                  招募 $${tpl.hireCost}
+                  招募 $${tpl.hireCost.toLocaleString()}${!coinOk ? `（還差$${(tpl.hireCost - state.coins).toLocaleString()}）` : ''}
                 </button>
               </div>
             </div>
@@ -296,11 +402,10 @@ window.GameUI = (function () {
         showToast(res.msg);
       });
     });
-    container.querySelectorAll('[data-toggle-role]').forEach((btn) => {
+    container.querySelectorAll('[data-set-job]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const cat = state.cats.find((c) => c.id === btn.dataset.toggleRole);
-        if (!cat) return;
-        window.GameEngine.setCatRole(cat.id, cat.role === 'cafe' ? 'rest' : 'cafe');
+        const res = window.GameEngine.setCatJob(btn.dataset.setJob, btn.dataset.job);
+        if (res && res.msg) showToast(res.msg);
       });
     });
     container.querySelectorAll('[data-recruit]').forEach((btn) => {
@@ -330,7 +435,7 @@ window.GameUI = (function () {
     }).join('');
 
     // Active explorations
-    const exploringCats = state.cats.filter((c) => c.role === 'explore' && c.explore);
+    const exploringCats = state.cats.filter((c) => c.explore);
     const activeHtml = exploringCats.map((cat) => {
       const tpl = window.GameState.getCatTemplate(cat.id);
       const map = D.EXPLORE_MAPS.find((m) => m.id === cat.explore.mapId);
@@ -353,7 +458,7 @@ window.GameUI = (function () {
     }).join('');
 
     // Selectable idle/cafe cats
-    const availableCats = state.cats.filter((c) => c.role !== 'explore');
+    const availableCats = state.cats.filter((c) => !c.explore);
     if (!selectedExploreCatId || !availableCats.some((c) => c.id === selectedExploreCatId)) {
       selectedExploreCatId = availableCats[0] ? availableCats[0].id : null;
     }
@@ -364,7 +469,7 @@ window.GameUI = (function () {
           const active = cat.id === selectedExploreCatId;
           return `
             <button type="button" class="btn btn-sm ${active ? 'btn-primary' : 'btn-soft'}" data-pick-explore-cat="${cat.id}">
-              🐾 ${tpl.name}（⚡${Math.round(cat.stamina)}）
+              🐾 ${tpl.name}（⚡${Math.round(cat.stamina)}${cat.lastExploreDay === state.day ? '·今日已探索' : ''}）
             </button>
           `;
         }).join('')
@@ -374,7 +479,11 @@ window.GameUI = (function () {
 
     const mapsHtml = D.EXPLORE_MAPS.map((map) => {
       const repOk = state.reputation >= map.minRep;
-      const canSend = repOk && selectedCat && selectedCat.stamina >= map.staminaCost;
+      const staminaOk = selectedCat && selectedCat.stamina >= map.staminaCost;
+      const dailyOk = selectedCat && selectedCat.lastExploreDay !== state.day;
+      const canSend = repOk && staminaOk && dailyOk;
+      const reason = !repOk ? `人氣還差 ${Math.ceil(map.minRep - state.reputation).toLocaleString()}`
+        : !dailyOk ? '今日已探索' : !staminaOk ? `體力需 ${map.staminaCost}` : '';
       const dropNames = map.rewards
         .map((r) => `${D.INGREDIENTS[r.id].emoji}${D.INGREDIENTS[r.id].name}`)
         .join('、');
@@ -389,11 +498,11 @@ window.GameUI = (function () {
                 <span class="pill-tag">⚡ -${map.staminaCost}</span>
               </div>
               <div class="item-sub">${map.desc}</div>
-              <div class="item-sub">可能獲得：${dropNames} + 金幣</div>
-              ${!repOk ? `<div class="item-sub" style="color:#a83c38;">需要口碑 ⭐${map.minRep} 解鎖</div>` : ''}
+              <div class="item-sub">可能獲得：${dropNames}（食材為主，另有少量金幣 $${map.coinRange[0]}–$${map.coinRange[1]}）</div>
+              ${!repOk ? `<div class="item-sub" style="color:#a83c38;">需要累積人氣 ⭐${map.minRep.toLocaleString()} 解鎖</div>` : ''}
             </div>
             <button type="button" class="btn btn-primary btn-sm" data-send-map="${map.id}" ${canSend ? '' : 'disabled'}>
-              出發！
+              ${canSend ? '出發！' : reason}
             </button>
           </div>
         </div>
@@ -406,7 +515,9 @@ window.GameUI = (function () {
       ${activeHtml ? `<div class="section-title"><span>🎒 探險隊動態</span></div>${activeHtml}` : ''}
       <div class="section-title"><span>🐾 選擇出發的貓咪</span></div>
       <div class="action-row">${catPickerHtml}</div>
-      <div class="section-title"><span>🗺️ 探索地點</span></div>
+      <div class="section-title"><span>🗺️ 探索地點（每貓每天 1 趟，出發期間不能顧店）</span></div>
+      <div class="item-card"><div class="item-sub">✨ 稀有食材保底：已連續 ${state.explorePity} 趟沒出稀有食材，
+        下一趟含稀有食材的地點額外機率 ${Math.round(Math.min(1, D.ECONOMY.EXPLORE_RARE_BASE_CHANCE + state.explorePity * D.ECONOMY.EXPLORE_RARE_PITY_STEP) * 100)}%（出稀有後歸零）</div></div>
       ${mapsHtml}
     `;
 
@@ -444,6 +555,7 @@ window.GameUI = (function () {
       const dishThumb = `<div class="dish-thumb-box">${window.CafeScene.getDishVisual(rc, 'dish-thumb')}</div>`;
 
       if (unlocked) {
+        const ingCost = window.GameState.getIngredientCost(rc);
         return `
           <div class="item-card">
             <div class="item-row">
@@ -453,9 +565,9 @@ window.GameUI = (function () {
                   ${rc.name}
                   <span class="pill-tag green">供應中</span>
                   <span class="pill-tag amber">💰 售 $${livePrice}</span>
-                  <span class="pill-tag">🫘 成本 $${rc.ingredientCost || 0}</span>
+                  <span class="pill-tag">🫘 食材成本 $${ingCost}（基礎售價 34%）</span>
                 </div>
-                <div class="item-sub">${rc.desc}</div>
+                <div class="item-sub">${rc.desc} 標籤：${(rc.tags || []).join('、')}</div>
               </div>
             </div>
           </div>
@@ -463,6 +575,7 @@ window.GameUI = (function () {
       }
 
       const coinOk = state.coins >= rc.unlockCost.coins;
+      const repOk = state.reputation >= (rc.minRep || 0);
       let ingAllOk = true;
       const reqChips = Object.entries(rc.unlockCost.ingredients).map(([ingId, need]) => {
         const have = state.ingredients[ingId] || 0;
@@ -483,11 +596,12 @@ window.GameUI = (function () {
               </div>
               <div class="item-sub">${rc.desc}</div>
               <div class="action-row" style="margin-top:6px;">
-                <span class="ing-req ${coinOk ? 'ok' : 'lack'}">💰 $${rc.unlockCost.coins}</span>
+                <span class="ing-req ${repOk ? 'ok' : 'lack'}">⭐ 人氣 ${rc.minRep || 0}${repOk ? '' : `（還差 ${Math.ceil(rc.minRep - state.reputation).toLocaleString()}）`}</span>
+                <span class="ing-req ${coinOk ? 'ok' : 'lack'}">💰 $${rc.unlockCost.coins.toLocaleString()}${coinOk ? '' : `（還差 $${(rc.unlockCost.coins - state.coins).toLocaleString()}）`}</span>
                 ${reqChips}
               </div>
             </div>
-            <button type="button" class="btn btn-gold btn-sm" data-unlock-recipe="${rc.id}" ${(coinOk && ingAllOk) ? '' : 'disabled'}>
+            <button type="button" class="btn btn-gold btn-sm" data-unlock-recipe="${rc.id}" ${(coinOk && ingAllOk && repOk) ? '' : 'disabled'}>
               研發解鎖
             </button>
           </div>
@@ -511,7 +625,7 @@ window.GameUI = (function () {
                 ${g.name}
                 <span class="pill-tag ${ok ? 'green' : ''}">${ok ? '✨ 已造訪' : '🔒 未解鎖'}</span>
               </div>
-              <div class="item-sub">${ok ? `小費倍率 ${Math.round(g.tipMult * 100)}%` : `解鎖條件：${g.unlockDesc}`}</div>
+              <div class="item-sub">${ok ? `小費率加成 +${((g.tipMult - 1) * 4).toFixed(1)} 個百分點` : `解鎖條件：${g.unlockDesc}`}</div>
             </div>
           </div>
         </div>
@@ -522,6 +636,8 @@ window.GameUI = (function () {
       <div class="section-title">
         <span>📖 梨梨菜單與食譜研發（${state.unlockedRecipes.length}/${D.RECIPES.length}）</span>
       </div>
+      <div class="item-card"><div class="item-sub">💡 目前小費率約 ${Math.round(window.GameState.getTipRate(bonuses, null) * 100)}%
+        （基礎 5% + 舒適度 ${bonuses.comfort}×0.12% + 職務／主題／家具加成，上限 30%）；食材成本為基礎售價 34%，有對應食材庫存自動半價。</div></div>
       ${cardsHtml}
       <div class="section-title">
         <span>👥 常客名單與解鎖（${unlockedGuests.length}/${D.GUEST_TYPES.length}）</span>
@@ -547,7 +663,9 @@ window.GameUI = (function () {
       const placed = window.GameState.getPlacedCount(item.id);
       const stored = window.GameState.getStoredCount(item.id);
       const maxed = owned >= item.maxOwn;
-      const canBuy = !maxed && state.coins >= item.cost;
+      const cost = window.GameState.getFurnitureCost(item.id);
+      const rankOk = !item.minRank || window.GameState.rankIndex(state.rank) >= window.GameState.rankIndex(item.minRank);
+      const canBuy = !maxed && rankOk && state.coins >= cost;
 
       return `
         <div class="item-card">
@@ -559,13 +677,13 @@ window.GameUI = (function () {
                 <span class="pill-tag">${item.isSeat ? '🪑 座位' : '✨ 裝飾'}</span>
                 <span class="pill-tag green">持有 ${owned}/${item.maxOwn}</span>
               </div>
-              <div class="item-sub">${item.desc}</div>
-              <div class="item-sub">已擺放 ${placed} · 倉庫 ${stored}</div>
+              <div class="item-sub">${item.desc} 標籤：${(item.tags || []).join('、')}${item.minRank ? ` · 需 ${item.minRank} 級` : ''}</div>
+              <div class="item-sub">已擺放 ${placed} · 倉庫 ${stored} · 重複購買價格遞增（每多持有 1 件 +60%）</div>
             </div>
           </div>
           <div class="action-row">
             <button type="button" class="btn btn-gold btn-sm" data-buy-furn="${item.id}" ${canBuy ? '' : 'disabled'}>
-              ${maxed ? '已滿上限' : `購買 $${item.cost}`}
+              ${maxed ? '已滿上限' : !rankOk ? `需 ${item.minRank} 級` : `購買 $${cost.toLocaleString()}${state.coins < cost ? `（還差$${(cost - state.coins).toLocaleString()}）` : ''}`}
             </button>
             ${stored > 0 ? `
               <button type="button" class="btn btn-primary btn-sm" data-place-furn="${item.id}">
@@ -585,8 +703,9 @@ window.GameUI = (function () {
         <div class="theme-card ${active ? 'active' : ''}">
           <div class="item-title">${t.emoji} ${t.name}</div>
           <div class="item-sub">${t.desc}</div>
+          <div class="item-sub">效果：${t.effectLabel} · 標籤：${(t.tags || []).join('、')}</div>
           <button type="button" class="btn btn-sm ${active ? 'btn-primary' : 'btn-gold'}" data-set-theme="${t.id}" ${(!canBuy || active) ? 'disabled' : ''}>
-            ${active ? '✅ 使用中' : owned ? '套用風格' : `解鎖 $${t.cost}`}
+            ${active ? '✅ 使用中' : owned ? '套用風格' : `解鎖 $${t.cost.toLocaleString()}${canBuy ? '' : `（還差$${(t.cost - state.coins).toLocaleString()}）`}`}
           </button>
         </div>
       `;
@@ -646,7 +765,9 @@ window.GameUI = (function () {
       const lv = state.equipment[eq.id] || 1;
       const maxed = lv >= eq.maxLevel;
       const cost = window.GameState.getEquipmentCost(eq.id);
-      const canUpgrade = !maxed && state.coins >= cost;
+      const needRank = D.ECONOMY.EQUIP_LEVEL_RANK_GATES[lv] || 'S';
+      const rankOk = window.GameState.rankIndex(state.rank) >= window.GameState.rankIndex(needRank);
+      const canUpgrade = !maxed && rankOk && state.coins >= cost;
 
       return `
         <div class="item-card">
@@ -660,7 +781,7 @@ window.GameUI = (function () {
               <div class="item-sub">目前效果：<strong>${eq.effectLabel(lv)}</strong></div>
             </div>
             <button type="button" class="btn btn-gold btn-sm" data-upgrade-eq="${eq.id}" ${canUpgrade ? '' : 'disabled'}>
-              ${maxed ? '已滿級' : `升級 $${cost}`}
+              ${maxed ? '已滿級' : !rankOk ? `需 ${needRank} 級升 Lv.${lv + 1}` : `升級 $${cost.toLocaleString()}${state.coins < cost ? `（還差$${(cost - state.coins).toLocaleString()}）` : ''}`}
             </button>
           </div>
         </div>
@@ -688,7 +809,7 @@ window.GameUI = (function () {
     const ledger = state.todayLedger;
     const fixed = window.GameState.getEstimatedDailyFixedCosts();
 
-    const estTotalCost = ledger.ingredientCost + fixed.wages + fixed.utility;
+    const estTotalCost = ledger.ingredientCost + fixed.wages + fixed.utility + (ledger.promotionCost || 0);
     const estNet = ledger.revenue - estTotalCost;
     const estMargin = ledger.revenue > 0 ? Math.round((estNet / ledger.revenue) * 100) : 0;
     const estNetClass = estNet >= 0 ? 'ledger-pos' : 'ledger-neg';
@@ -696,8 +817,9 @@ window.GameUI = (function () {
     const dayPct = Math.min(100, Math.round(state.dayProgress));
 
     const wageListHtml = fixed.catBreakdown.map((c) => {
-      const roleTag = c.role === 'cafe' ? '☕ 顧店' : c.role === 'explore' ? '🗺️ 探險' : '💤 排休（3折）';
-      const roleClass = c.role === 'cafe' ? 'green' : c.role === 'explore' ? 'amber' : '';
+      const jobMeta = D.JOBS.find((j) => j.id === c.job) || D.JOBS[0];
+      const roleTag = c.exploring ? '🗺️ 探索中' : `${jobMeta.emoji} ${jobMeta.name}${c.isResting ? '（85%薪）' : ''}`;
+      const roleClass = c.exploring ? 'amber' : c.isResting ? '' : 'green';
       return `
         <div class="ledger-row">
           <span>${c.name} <span class="pill-tag">Lv.${c.level}</span> <span class="pill-tag ${roleClass}">${roleTag}</span></span>
@@ -711,7 +833,7 @@ window.GameUI = (function () {
       .map((rc) => {
         const mult = bonuses.priceMult * (rc.category === 'dessert' ? bonuses.dessertMult : 1);
         const livePrice = Math.round(rc.price * mult);
-        const cost = rc.ingredientCost || 0;
+        const cost = window.GameState.getIngredientCost(rc);
         const gross = livePrice - cost;
         const ingMeta = rc.pantryDiscountIng ? D.INGREDIENTS[rc.pantryDiscountIng] : null;
         const stock = rc.pantryDiscountIng ? (state.ingredients[rc.pantryDiscountIng] || 0) : 0;
@@ -753,13 +875,15 @@ window.GameUI = (function () {
           <div class="ledger-row"><span>💰 今日累計營收（${ledger.served} 位客人）</span><span class="ledger-pos">+$${ledger.revenue.toLocaleString()}</span></div>
           <div class="ledger-row"><span>🫘 基本食材成本${ledger.pantrySaved > 0 ? ` <span class="ledger-muted">(探險庫存已省 $${ledger.pantrySaved})</span>` : ''}</span><span class="ledger-neg">-$${ledger.ingredientCost.toLocaleString()}</span></div>
           <div class="ledger-row"><span>🐾 預估今日員工薪資（日結扣款）</span><span class="ledger-neg">-$${fixed.wages.toLocaleString()}</span></div>
-          <div class="ledger-row"><span>💡 預估水電與設備維護（日結扣款）</span><span class="ledger-neg">-$${fixed.utility.toLocaleString()}</span></div>
+          <div class="ledger-row"><span>💡 預估水電與設備維護（日結扣款，隨等級調整）</span><span class="ledger-neg">-$${fixed.utility.toLocaleString()}</span></div>
+          ${(ledger.promotionCost || 0) > 0 ? `<div class="ledger-row"><span>📣 今日宣傳支出</span><span class="ledger-neg">-$${ledger.promotionCost.toLocaleString()}</span></div>` : ''}
+          <div class="ledger-row"><span>⭐ 今日累積人氣 / 🎟️ 口碑點</span><span class="ledger-pos">+${Math.round(ledger.repGained || 0)} / +${ledger.pointsGained || 0}</span></div>
           ${ledger.snackCost > 0 ? `<div class="ledger-row"><span class="ledger-muted">🐟 今日另購貓咪零食（不計入毛利）</span><span class="ledger-muted">-$${ledger.snackCost.toLocaleString()}</span></div>` : ''}
           <div class="ledger-row divider"><span>📈 預估今日淨利（淨利率 ${estMargin}%）</span><span class="${estNetClass}">${estNetStr}</span></div>
         </div>
       </div>
 
-      <div class="section-title"><span>🐾 員工日薪明細（排休僅領 30% 底薪）</span></div>
+      <div class="section-title"><span>🐾 員工日薪明細（休息領 85%，薪資隨店鋪等級調整）</span></div>
       <div class="item-card">
         <div class="ledger-rows">${wageListHtml}</div>
       </div>
@@ -771,7 +895,41 @@ window.GameUI = (function () {
 
       <div class="section-title"><span>📅 歷史營業日報（最近 ${state.ledgerHistory.length} 天）</span></div>
       ${historyHtml}
+
+      <div class="section-title"><span>💾 存檔備份（版本 v${D.VERSION}）</span></div>
+      <div class="item-card">
+        <div class="item-sub">⚠️ 存檔存在這台裝置的瀏覽器裡，清除瀏覽資料或換裝置會遺失。建議定期複製存檔代碼備份，或下載存檔檔。</div>
+        <textarea id="save-code" class="save-code" rows="4" placeholder="點「產生存檔代碼」後複製保存；匯入時把代碼貼回這裡再點「匯入存檔」">${saveCodeDraft}</textarea>
+        <div class="action-row">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-export-save">📋 產生存檔代碼</button>
+          <button type="button" class="btn btn-soft btn-sm" id="btn-download-save">⬇️ 下載存檔檔</button>
+          <button type="button" class="btn btn-gold btn-sm" id="btn-import-save">📥 匯入存檔</button>
+        </div>
+      </div>
     `;
+    const codeEl = container.querySelector('#save-code');
+    codeEl.addEventListener('input', () => { saveCodeDraft = codeEl.value; });
+    container.querySelector('#btn-export-save').addEventListener('click', () => {
+      saveCodeDraft = window.GameState.exportSave();
+      codeEl.value = saveCodeDraft;
+      codeEl.select();
+      if (navigator.clipboard) navigator.clipboard.writeText(saveCodeDraft).catch(() => {});
+      showToast('存檔代碼已產生並嘗試複製，請貼到安全的地方保存');
+    });
+    container.querySelector('#btn-download-save').addEventListener('click', () => {
+      const blob = new Blob([window.GameState.exportSave()], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `lila16-cat-cafe-day${state.day}-v${D.VERSION}.txt`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+    container.querySelector('#btn-import-save').addEventListener('click', () => {
+      if (!window.confirm('匯入會覆蓋目前進度，確定嗎？')) return;
+      const res = window.GameState.importSave(codeEl.value);
+      showToast(res.msg);
+      if (res.ok) window.location.reload();
+    });
   }
 
   function renderActiveTab() {
@@ -793,11 +951,17 @@ window.GameUI = (function () {
     if (reason === 'dailyReport') {
       showDailyReportBanner(window.GameState.get().lastDailyReport);
     }
+    if (reason === 'rankUp') {
+      const meta = window.GameState.rankMeta(window.GameState.get().rank);
+      showToast(`🏆 店鋪升級為 ${meta.name}！解鎖：${meta.unlocks.join('、')}`);
+    }
+    if (reason !== 'frame') renderGoalPanel();
     const now = performance.now();
     if (reason !== 'frame') {
       lastPanelSync = now;
       renderActiveTab();
-    } else if (now - lastPanelSync > 650 && (activeTab === 'explore' || activeTab === 'cats' || activeTab === 'ledger')) {
+    } else if (now - lastPanelSync > 650 && (activeTab === 'explore' || activeTab === 'cats' ||
+        (activeTab === 'ledger' && document.activeElement?.id !== 'save-code'))) {
       lastPanelSync = now;
       renderActiveTab();
     }

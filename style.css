@@ -1316,3 +1316,87 @@ body {
     height: 44px;
   }
 }
+
+/* ---------- Phase 1: goal panel / jobs / save ---------- */
+.version-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  background: var(--bg-soft);
+  border: 1px solid var(--border-warm);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.rank-pill { background: #fff1cf; border-color: #e8c476; }
+.points-pill { background: #eef3ff; border-color: #b9c8ee; }
+.today-summary {
+  font-size: 0.8rem;
+  line-height: 1.55;
+  background: var(--bg-soft);
+  border: 1px dashed var(--border-warm);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.goal-panel {
+  padding: 12px 14px;
+  border-bottom: 1.5px solid var(--border-warm);
+  background: linear-gradient(180deg, #fff8ea, var(--bg-card));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.goal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-weight: 800;
+  color: var(--espresso);
+}
+.goal-next { font-size: 0.84rem; line-height: 1.5; overflow-wrap: anywhere; }
+.goal-actions { display: flex; flex-direction: column; gap: 4px; }
+.goal-actions-label { font-size: 0.76rem; font-weight: 700; color: var(--text-muted); }
+.goal-actions .btn { flex: 1 1 auto; white-space: normal; text-align: center; }
+.job-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-top: 7px;
+}
+.job-row-label { font-size: 0.76rem; font-weight: 700; color: var(--text-muted); }
+.hat-details { margin-top: 7px; }
+.hat-details summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 3px 0;
+}
+.save-code {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: monospace;
+  font-size: 0.72rem;
+  border: 1.5px solid var(--border-warm);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  margin: 8px 0;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .panel-column { overflow: visible; }
+  .tab-nav {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+  .goal-panel { padding: 10px; }
+  .stats-bar { gap: 5px; }
+  .stat-pill { padding: 5px 9px; font-size: 0.84rem; }
+  .theme-grid { grid-template-columns: 1fr; }
+}

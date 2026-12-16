@@ -949,7 +949,7 @@ window.CafeScene = (function () {
   function drawBaristasBehindCounter(c, time) {
     const state = window.GameState.get();
     const workers = window.GameEngine.getCatWorkers();
-    const cafeCats = state.cats.filter((cat) => cat.role === 'cafe');
+    const cafeCats = state.cats.filter((cat) => cat.job === 'barista' && !cat.explore);
     let idx = 0;
 
     cafeCats.forEach((cat) => {
@@ -1203,7 +1203,7 @@ window.CafeScene = (function () {
       });
 
       // Active Floor Cats (walking to bar, delivering tray with pixel dish, or strolling)
-      state.cats.filter((cat) => cat.role === 'cafe').forEach((cat) => {
+      state.cats.filter((cat) => !cat.explore && cat.job !== 'rest').forEach((cat) => {
         const w = workers[cat.id];
         if (!w || w.state === 'brewing') return; // Brewing cats are already behind the counter!
         const tpl = window.GameState.getCatTemplate(cat.id);
@@ -1317,7 +1317,7 @@ window.CafeScene = (function () {
     // 4. Check floor cats (click to pet!)
     const state = window.GameState.get();
     const workers = window.GameEngine.getCatWorkers();
-    for (const cat of state.cats.filter((c) => c.role === 'cafe')) {
+    for (const cat of state.cats.filter((c) => !c.explore && c.job !== 'rest')) {
       const w = workers[cat.id];
       if (!w || w.state === 'brewing') continue;
       const pos = gridToPx(w.x, w.y);
@@ -1368,7 +1368,8 @@ window.CafeScene = (function () {
       coin:  { color: '#7a4b09', bg: '#fff2bd' },
       crit:  { color: '#a82a4c', bg: '#ffe0ea' },
       brew:  { color: '#2d5c33', bg: '#e6f5e8' },
-      heart: { color: '#b83d5e', bg: '#ffedf2' }
+      heart: { color: '#b83d5e', bg: '#ffedf2' },
+      cost:  { color: '#8a3b2e', bg: '#ffe9e2' }
     };
     const sty = colors[kind] || colors.coin;
     floats.push({ x: pos.x, y: pos.y, text, color: sty.color, bg: sty.bg, life: 1.0 });
