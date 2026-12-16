@@ -1400,3 +1400,105 @@ body {
   .stat-pill { padding: 5px 9px; font-size: 0.84rem; }
   .theme-grid { grid-template-columns: 1fr; }
 }
+
+/* ---------- v1.1.1 手機版面：場景放大、頁首壓縮 ---------- */
+/* 場景邏輯尺寸 320×180；手機上把 canvas 放大到容器寬的 118.52%
+   並置中裁切，可視範圍約邏輯 x=25–295，座位格線（x=24–294）
+   幾乎完整保留，只裁掉窗戶與櫃檯最外緣。點擊座標在 scene.js
+   以 getBoundingClientRect 換算，裁切後仍正確對應。 */
+@media (max-width: 640px) {
+  body { overflow-x: clip; }
+
+  .app-shell { padding: 8px 8px 20px; }
+  .main-layout { gap: 10px; }
+
+  /* 頁首：第一排店名＋音效/重設，第二排 6 顆小藥丸 3×2 全可見 */
+  .top-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    border-radius: 16px;
+  }
+  .brand-wrap { gap: 5px; min-width: 0; }
+  .brand-icon { font-size: 1.05rem; }
+  .brand-wrap h1 {
+    font-size: 1.02rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .version-tag { font-size: 0.62rem; padding: 1px 6px; flex-shrink: 0; }
+  .header-actions { gap: 5px; }
+  .icon-btn { width: 34px; height: 34px; font-size: 0.85rem; border-radius: 9px; }
+  .stats-bar {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .stat-pill {
+    justify-content: center;
+    gap: 4px;
+    padding: 3px 4px;
+    font-size: 0.78rem;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  /* 場景滿版出血＋置中放大裁切 */
+  .cafe-card {
+    margin-inline: -8px;
+    border-left: none;
+    border-right: none;
+    border-radius: 0;
+  }
+  .pixel-stage-wrap { aspect-ratio: 3 / 2; }
+  .pixel-canvas {
+    width: 118.52%;
+    max-width: none;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    position: relative;
+    left: 50%;
+    transform: translateX(-50%);
+    touch-action: manipulation;
+  }
+
+  /* 場景工具列：三等分、44px 觸控高 */
+  .scene-toolbar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 8px;
+  }
+  .scene-toolbar .btn {
+    min-height: 44px;
+    padding: 6px 2px;
+    font-size: 0.86rem;
+    white-space: nowrap;
+  }
+  .decor-bar { padding: 10px 8px; }
+
+  /* 日記與面板不溢出 */
+  .diary-card { margin-top: 8px; padding: 10px 12px; border-radius: 16px; }
+  .diary-header { flex-wrap: wrap; gap: 2px 8px; }
+  .panel-column { border-radius: 16px; }
+  .goal-panel { padding: 10px; }
+  .goal-actions .btn { min-height: 44px; }
+  .tab-nav { padding: 5px; gap: 2px; }
+  .tab-btn { min-height: 44px; padding: 6px 1px; font-size: 0.72rem; }
+  .tab-content { padding: 10px; gap: 10px; }
+
+  /* 面板內按鈕觸控高與換行 */
+  .btn-sm { min-height: 40px; padding: 6px 10px; }
+  .hat-chip { min-height: 36px; }
+  .item-card { padding: 10px; }
+  .item-row { min-width: 0; }
+  .action-row .btn { flex: 1 1 auto; }
+  .ledger-row { flex-wrap: wrap; }
+  .save-code { font-size: 0.68rem; }
+  .daily-report-card { right: 8px; left: 8px; width: auto; bottom: 12px; }
+  .toast { max-width: calc(100vw - 24px); }
+}

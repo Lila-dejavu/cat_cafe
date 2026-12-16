@@ -3,7 +3,7 @@
    ========================================================= */
 
 window.GAME_DATA = {
-  VERSION: '1.1.0',
+  VERSION: '1.1.1',
   SAVE_VERSION: 2,
   DEFAULT_SHOP_NAME: '梨梨一十六',
   GRID_COLS: 5,
